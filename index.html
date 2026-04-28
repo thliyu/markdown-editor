@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Editor - AI Powered</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #1a1b2e;
+            --bg-secondary: #16172b;
+            --bg-card: #1e1f36;
+            --bg-hover: #2a2b45;
+            --text-primary: #e4e4f0;
+            --text-secondary: #8888a8;
+            --accent: #7c6ff7;
+            --accent-hover: #6a5cd8;
+            --border: #2a2b45;
+            --success: #4ade80;
+            --toolbar-bg: #14152a;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: var(--toolbar-bg);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .logo svg { width: 28px; height: 28px; }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 7px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            padding: 8px 20px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            gap: 4px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 2px;
+            padding-right: 12px;
+            margin-right: 8px;
+            border-right: 1px solid var(--border);
+        }
+
+        .toolbar-group:last-child { border-right: none; margin-right: 0; padding-right: 0; }
+
+        .tool-btn {
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.15s;
+            position: relative;
+        }
+
+        .tool-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .tool-btn svg { width: 18px; height: 18px; }
+
+        .tool-btn[title]:hover::after {
+            content: attr(title);
+            position: absolute;
+            bottom: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            z-index: 100;
+        }
+
+        /* Main Editor Area */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .editor-pane, .preview-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .pane-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 20px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            flex-shrink: 0;
+        }
+
+        .pane-header .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .divider {
+            width: 3px;
+            background: var(--border);
+            cursor: col-resize;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+
+        .divider:hover, .divider.active {
+            background: var(--accent);
+        }
+
+        #editor {
+            flex: 1;
+            width: 100%;
+            padding: 20px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.7;
+            tab-size: 4;
+        }
+
+        #editor::placeholder { color: var(--text-secondary); }
+
+        .preview-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: var(--bg-primary);
+        }
+
+        /* Preview Markdown Styles */
+        .preview-content h1 { font-size: 2em; margin: 0.6em 0 0.4em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+        .preview-content h2 { font-size: 1.5em; margin: 0.5em 0 0.3em; padding-bottom: 0.2em; border-bottom: 1px solid var(--border); }
+        .preview-content h3 { font-size: 1.25em; margin: 0.4em 0 0.3em; }
+        .preview-content h4 { font-size: 1.1em; margin: 0.3em 0 0.2em; }
+        .preview-content p { margin: 0.6em 0; line-height: 1.8; }
+        .preview-content a { color: var(--accent); text-decoration: none; }
+        .preview-content a:hover { text-decoration: underline; }
+        .preview-content strong { color: #fff; }
+        .preview-content blockquote {
+            border-left: 4px solid var(--accent);
+            padding: 8px 16px;
+            margin: 12px 0;
+            background: rgba(124, 111, 247, 0.08);
+            border-radius: 0 8px 8px 0;
+            color: var(--text-secondary);
+        }
+        .preview-content code {
+            background: rgba(124, 111, 247, 0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.9em;
+            color: #c4b5fd;
+        }
+        .preview-content pre {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin: 12px 0;
+            overflow-x: auto;
+        }
+        .preview-content pre code {
+            background: none;
+            padding: 0;
+            color: var(--text-primary);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .preview-content ul, .preview-content ol { padding-left: 24px; margin: 8px 0; }
+        .preview-content li { margin: 4px 0; line-height: 1.7; }
+        .preview-content hr {
+            border: none;
+            height: 1px;
+            background: var(--border);
+            margin: 20px 0;
+        }
+        .preview-content img { max-width: 100%; border-radius: 8px; margin: 8px 0; }
+        .preview-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+        }
+        .preview-content th, .preview-content td {
+            border: 1px solid var(--border);
+            padding: 10px 14px;
+            text-align: left;
+        }
+        .preview-content th {
+            background: var(--bg-card);
+            font-weight: 600;
+        }
+        .preview-content tr:hover { background: rgba(124, 111, 247, 0.05); }
+        .preview-content input[type="checkbox"] {
+            margin-right: 6px;
+            accent-color: var(--accent);
+        }
+
+        /* Status Bar */
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 20px;
+            background: var(--toolbar-bg);
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .status-bar .status-left, .status-bar .status-right {
+            display: flex;
+            gap: 16px;
+        }
+
+        .status-item { display: flex; align-items: center; gap: 4px; }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 40px;
+            right: 20px;
+            background: var(--accent);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show { transform: translateY(0); opacity: 1; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main { flex-direction: column; }
+            .divider { width: 100%; height: 3px; cursor: row-resize; }
+            .toolbar { overflow-x: auto; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+            Markdown Editor
+        </div>
+        <div class="header-actions">
+            <button class="btn" onclick="clearEditor()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                清空
+            </button>
+            <button class="btn" onclick="copyMarkdown()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                复制 MD
+            </button>
+            <button class="btn" onclick="copyHTML()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                复制 HTML
+            </button>
+            <button class="btn btn-primary" onclick="downloadMD()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                下载
+            </button>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="toolbar-group">
+            <button class="tool-btn" title="标题" onclick="insertFormat('heading')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4v16M18 4v16M6 12h12"/></svg>
+            </button>
+            <button class="tool-btn" title="粗体" onclick="insertFormat('bold')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4h8a4 4 0 014 4 4 4 0 01-4 4H6z"/><path d="M6 12h9a4 4 0 014 4 4 4 0 01-4 4H6z"/></svg>
+            </button>
+            <button class="tool-btn" title="斜体" onclick="insertFormat('italic')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+            </button>
+            <button class="tool-btn" title="删除线" onclick="insertFormat('strikethrough')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4H9a3 3 0 00 0 6h6a3 3 0 010 6H8"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+            </button>
+        </div>
+        <div class="toolbar-group">
+            <button class="tool-btn" title="行内代码" onclick="insertFormat('inlinecode')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </button>
+            <button class="tool-btn" title="代码块" onclick="insertFormat('codeblock')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 10l3 3-3 3M13 16h3"/></svg>
+            </button>
+            <button class="tool-btn" title="引用" onclick="insertFormat('quote')">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 8c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h2v-2h-2v-2h2V8h-2zm6 0c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h2v-2h-2v-2h2V8h-2z"/></svg>
+            </button>
+        </div>
+        <div class="toolbar-group">
+            <button class="tool-btn" title="无序列表" onclick="insertFormat('ul')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+            </button>
+            <button class="tool-btn" title="有序列表" onclick="insertFormat('ol')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><text x="3" y="8" font-size="7" fill="currentColor" stroke="none">1</text><text x="3" y="14" font-size="7" fill="currentColor" stroke="none">2</text><text x="3" y="20" font-size="7" fill="currentColor" stroke="none">3</text></svg>
+            </button>
+            <button class="tool-btn" title="任务列表" onclick="insertFormat('task')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="M5 8l1.5 1.5L9 6.5"/><line x1="13" y1="8" x2="21" y2="8"/><rect x="3" y="14" width="6" height="6" rx="1"/><line x1="13" y1="17" x2="21" y2="17"/></svg>
+            </button>
+        </div>
+        <div class="toolbar-group">
+            <button class="tool-btn" title="链接" onclick="insertFormat('link')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+            </button>
+            <button class="tool-btn" title="图片" onclick="insertFormat('image')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            </button>
+            <button class="tool-btn" title="表格" onclick="insertFormat('table')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+            </button>
+            <button class="tool-btn" title="分割线" onclick="insertFormat('hr')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="editor-pane">
+            <div class="pane-header">
+                <span><span class="dot"></span>编辑器</span>
+            </div>
+            <textarea id="editor" placeholder="在这里输入 Markdown 内容..." spellcheck="false"></textarea>
+        </div>
+        <div class="divider" id="divider"></div>
+        <div class="preview-pane">
+            <div class="pane-header">
+                <span><span class="dot"></span>预览</span>
+            </div>
+            <div class="preview-content" id="preview"></div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-left">
+            <span class="status-item" id="charCount">字符: 0</span>
+            <span class="status-item" id="wordCount">字数: 0</span>
+            <span class="status-item" id="lineCount">行数: 0</span>
+        </div>
+        <div class="status-right">
+            <span class="status-item">Markdown</span>
+            <span class="status-item" id="cursorPos">行 1, 列 1</span>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const toast = document.getElementById('toast');
+
+        // Configure marked
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    return hljs.highlight(code, { language: lang }).value;
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true,
+            gfm: true
+        });
+
+        // Default content
+        const defaultContent = `# 欢迎使用 Markdown Editor
+
+这是一个由 **AI 驱动** 构建的在线 Markdown 编辑器，支持实时预览。
+
+## 功能特性
+
+- **实时预览** — 所见即所得
+- **语法高亮** — 支持多种编程语言
+- **工具栏** — 快捷插入 Markdown 语法
+- **导出功能** — 下载为 .md 文件
+- **暗色主题** — 护眼舒适的编辑体验
+
+## 代码示例
+
+\`\`\`javascript
+function fibonacci(n) {
+  if (n <= 1) return n;
+  return fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+console.log(fibonacci(10)); // 55
+\`\`\`
+
+## 表格
+
+| 功能 | 状态 | 快捷键 |
+|------|:----:|--------|
+| 粗体 | ✅ | Ctrl+B |
+| 斜体 | ✅ | Ctrl+I |
+| 链接 | ✅ | Ctrl+K |
+
+> 💡 提示：在左侧编辑 Markdown，右侧会实时显示渲染效果。
+
+---
+
+*由 Claude Code Agent 自动生成*
+`;
+
+        editor.value = defaultContent;
+
+        // Live preview
+        function updatePreview() {
+            preview.innerHTML = marked.parse(editor.value);
+            updateStats();
+        }
+
+        editor.addEventListener('input', updatePreview);
+
+        // Save to localStorage
+        editor.addEventListener('input', () => {
+            localStorage.setItem('md-editor-content', editor.value);
+        });
+
+        // Load from localStorage
+        const saved = localStorage.getItem('md-editor-content');
+        if (saved) {
+            editor.value = saved;
+        }
+        updatePreview();
+
+        // Stats
+        function updateStats() {
+            const text = editor.value;
+            document.getElementById('charCount').textContent = `字符: ${text.length}`;
+            document.getElementById('wordCount').textContent = `字数: ${text.replace(/\s/g, '').length}`;
+            document.getElementById('lineCount').textContent = `行数: ${text.split('\n').length}`;
+        }
+
+        // Cursor position
+        editor.addEventListener('click', updateCursorPos);
+        editor.addEventListener('keyup', updateCursorPos);
+
+        function updateCursorPos() {
+            const pos = editor.selectionStart;
+            const lines = editor.value.substring(0, pos).split('\n');
+            const line = lines.length;
+            const col = lines[lines.length - 1].length + 1;
+            document.getElementById('cursorPos').textContent = `行 ${line}, 列 ${col}`;
+        }
+
+        // Insert format
+        function insertFormat(type) {
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const selected = editor.value.substring(start, end);
+            let before = '', after = '', insert = '';
+
+            switch(type) {
+                case 'heading': before = '## '; insert = '标题'; break;
+                case 'bold': before = '**'; after = '**'; insert = '粗体文本'; break;
+                case 'italic': before = '*'; after = '*'; insert = '斜体文本'; break;
+                case 'strikethrough': before = '~~'; after = '~~'; insert = '删除线文本'; break;
+                case 'inlinecode': before = '`'; after = '`'; insert = 'code'; break;
+                case 'codeblock': before = '```\n'; after = '\n```'; insert = '代码'; break;
+                case 'quote': before = '> '; insert = '引用内容'; break;
+                case 'ul': before = '- '; insert = '列表项'; break;
+                case 'ol': before = '1. '; insert = '列表项'; break;
+                case 'task': before = '- [ ] '; insert = '任务项'; break;
+                case 'link': before = '['; after = '](https://)'; insert = '链接文本'; break;
+                case 'image': before = '!['; after = '](https://)'; insert = '图片描述'; break;
+                case 'table': insert = '| 列1 | 列2 | 列3 |\n|------|------|------|\n| 内容 | 内容 | 内容 |'; break;
+                case 'hr': insert = '\n---\n'; break;
+            }
+
+            const text = selected || insert;
+            const newText = `${before}${text}${after}`;
+            editor.setRangeText(newText, start, end, 'end');
+            editor.focus();
+            updatePreview();
+        }
+
+        // Keyboard shortcuts
+        editor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                switch(e.key) {
+                    case 'b': e.preventDefault(); insertFormat('bold'); break;
+                    case 'i': e.preventDefault(); insertFormat('italic'); break;
+                    case 'k': e.preventDefault(); insertFormat('link'); break;
+                    case 's': e.preventDefault(); downloadMD(); break;
+                }
+            }
+            // Tab support
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                editor.setRangeText('    ', editor.selectionStart, editor.selectionEnd, 'end');
+                updatePreview();
+            }
+        });
+
+        // Actions
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        function copyMarkdown() {
+            navigator.clipboard.writeText(editor.value);
+            showToast('Markdown 已复制到剪贴板');
+        }
+
+        function copyHTML() {
+            navigator.clipboard.writeText(preview.innerHTML);
+            showToast('HTML 已复制到剪贴板');
+        }
+
+        function downloadMD() {
+            const blob = new Blob([editor.value], { type: 'text/markdown' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'document.md';
+            a.click();
+            showToast('文件已下载');
+        }
+
+        function clearEditor() {
+            if (confirm('确定要清空编辑器内容吗？')) {
+                editor.value = '';
+                updatePreview();
+                showToast('编辑器已清空');
+            }
+        }
+
+        // Divider resize
+        const divider = document.getElementById('divider');
+        const main = document.querySelector('.main');
+        let isResizing = false;
+
+        divider.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            divider.classList.add('active');
+            document.addEventListener('mousemove', resize);
+            document.addEventListener('mouseup', stopResize);
+        });
+
+        function resize(e) {
+            if (!isResizing) return;
+            const rect = main.getBoundingClientRect();
+            const percent = ((e.clientX - rect.left) / rect.width) * 100;
+            if (percent > 20 && percent < 80) {
+                document.querySelector('.editor-pane').style.flex = `0 0 ${percent}%`;
+                document.querySelector('.preview-pane').style.flex = `0 0 ${100 - percent}%`;
+            }
+        }
+
+        function stopResize() {
+            isResizing = false;
+            divider.classList.remove('active');
+            document.removeEventListener('mousemove', resize);
+            document.removeEventListener('mouseup', stopResize);
+        }
+    </script>
+</body>
+</html>
